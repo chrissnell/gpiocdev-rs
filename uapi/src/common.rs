@@ -76,10 +76,12 @@ pub fn wait_event(f: &File, d: Duration) -> Result<bool> {
     use std::primitive::i32 as TimeT;
     #[cfg(all(target_env = "musl", target_pointer_width = "64"))]
     use std::primitive::i64 as TimeT;
-    let timeout = libc::timespec {
-        tv_sec: d.as_secs() as TimeT,
-        tv_nsec: d.subsec_nanos() as libc::c_long,
-    };
+    // Construct via zeroed() rather than a struct literal so this compiles
+    // on targets whose libc::timespec has private padding fields (e.g. 32-bit
+    // gnueabihf built with 64-bit time_t / RUST_LIBC_UNSTABLE_GNU_TIME_BITS=64).
+    let mut timeout: libc::timespec = unsafe { std::mem::zeroed() };
+    timeout.tv_sec = d.as_secs() as TimeT;
+    timeout.tv_nsec = d.subsec_nanos() as libc::c_long;
     unsafe {
         match libc::ppoll(
             std::ptr::addr_of_mut!(pfd),
